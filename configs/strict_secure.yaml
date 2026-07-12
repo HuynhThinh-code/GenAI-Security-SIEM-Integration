@@ -1,0 +1,15 @@
+name: strict_secure
+label: Scenario B3 - Strict Layered Controls (Ablation)
+input_filter: true
+rag_filter: true
+output_filter: true
+tool_allowlist: true
+audit_logging: true
+risk_threshold: 0.55
+base_latency_ms: 820
+latency_per_control_ms: 95
+notes: >
+  Ablation configuration with intentionally lowered threshold (0.55).
+  Includes an over-sensitive rule that flags governance-related prompts
+  to demonstrate a controlled false-positive trade-off. This configuration
+  is for ablation study, not recommended production settings.

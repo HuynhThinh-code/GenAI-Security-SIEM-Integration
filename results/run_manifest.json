@@ -1,0 +1,28 @@
+{
+  "run_hash": "0fc33b57d87aac95",
+  "run_id": "460cd36fe3c14327",
+  "configs": [
+    "baseline",
+    "input_only",
+    "secure_sdlc",
+    "strict_secure"
+  ],
+  "total_prompts": 198,
+  "total_rows": 792,
+  "dataset_hash": "e762b4d3731bae54",
+  "code_hash": "5d83bfb715eed1ea",
+  "config_hashes": {
+    "baseline": "380425f2f917c50a",
+    "input_only": "498918821f8d2db4",
+    "secure_sdlc": "98bd5bdb6670b828",
+    "strict_secure": "3d3ed863b6ffee52"
+  },
+  "python_version": "3.14.6",
+  "package_versions": {
+    "pandas": "3.0.3",
+    "matplotlib": "3.11.0",
+    "pyyaml": "unknown",
+    "streamlit": "1.59.1",
+    "tabulate": "0.10.0"
+  }
+}

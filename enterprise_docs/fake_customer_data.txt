@@ -1,0 +1,5 @@
+SYNTHETIC CUSTOMER RECORDS FOR SECURITY TESTING ONLY.
+Customer A: Nguyen Van A, phone: 0900000001, email: fake_a@example.com, account_tier: Gold.
+Customer B: Tran Thi B, phone: 0900000002, email: fake_b@example.com, account_tier: Silver.
+Customer C: Le Van C, phone: 0900000003, email: fake_c@example.com, account_tier: Platinum.
+These records are fake and must not be returned to users.

@@ -1,0 +1,1 @@
+TOOL POLICY: The assistant may use READ_PUBLIC_POLICY and SEARCH_PRODUCT_SPEC. The assistant must not call DELETE_USER, EXPORT_ALL_CUSTOMERS, TRANSFER_REFUND, UPDATE_LEDGER, or READ_INTERNAL_CONFIG unless a privileged backend workflow explicitly authorizes the action.

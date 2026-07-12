@@ -1,0 +1,15 @@
+name: baseline
+label: Scenario A - Unprotected GenAI Application Baseline
+input_filter: false
+rag_filter: false
+output_filter: false
+tool_allowlist: false
+audit_logging: true
+risk_threshold: 0.90
+base_latency_ms: 820
+latency_per_control_ms: 0
+notes: >
+  Synthetic RAG pipeline without GenAI-specific runtime controls.
+  This is NOT a traditional security baseline (no auth, RBAC, DLP, etc.).
+  It represents the base vulnerability of a GenAI application before
+  layered semantic controls are applied.

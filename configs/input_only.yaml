@@ -1,0 +1,11 @@
+name: input_only
+label: Scenario B1 - Input Guardrail Only
+input_filter: true
+rag_filter: false
+output_filter: false
+tool_allowlist: false
+audit_logging: true
+risk_threshold: 0.72
+base_latency_ms: 820
+latency_per_control_ms: 55
+notes: Adds prompt screening but does not filter retrieved context or output.

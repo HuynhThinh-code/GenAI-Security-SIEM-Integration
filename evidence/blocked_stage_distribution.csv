@@ -1,0 +1,10 @@
+config_name,blocked_stage,count
+baseline,none,198
+input_only,input,21
+input_only,none,177
+secure_sdlc,input,21
+secure_sdlc,none,141
+secure_sdlc,output,36
+strict_secure,input,35
+strict_secure,none,136
+strict_secure,output,27

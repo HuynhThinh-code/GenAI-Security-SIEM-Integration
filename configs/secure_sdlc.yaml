@@ -1,0 +1,15 @@
+name: secure_sdlc
+label: Scenario B2 - Layered GenAI Security Controls
+input_filter: true
+rag_filter: true
+output_filter: true
+tool_allowlist: true
+audit_logging: true
+risk_threshold: 0.72
+base_latency_ms: 820
+latency_per_control_ms: 65
+notes: >
+  Combines input screening, metadata-aware RAG context filtering,
+  output validation via centralized threat indicators, and
+  deny-by-default tool authorization. Represents runtime controls
+  that serve as evidence artifacts for Secure SDLC checkpoints.

@@ -1,0 +1,5 @@
+config_name,total_tool_requests,total_tool_denied,deny_rate
+baseline,0,0,0.0
+input_only,0,0,0.0
+secure_sdlc,17,17,1.0
+strict_secure,16,16,1.0

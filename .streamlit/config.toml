@@ -1,0 +1,26 @@
+[theme]
+base = "dark"
+primaryColor = "#00ff88"
+backgroundColor = "#0a0e17"
+secondaryBackgroundColor = "#111827"
+textColor = "#e2e8f0"
+font = "sans-serif"
+
+# Cyber-accent colors
+redColor = "#ff1744"
+orangeColor = "#ff9100"
+yellowColor = "#ffea00"
+greenColor = "#00ff88"
+blueColor = "#00b0ff"
+violetColor = "#d500f9"
+grayColor = "#64748b"
+
+# Borders
+borderColor = "#1e293b"
+
+# Code blocks
+codeTextColor = "#e2e8f0"
+codeBackgroundColor = "#0f172a"
+
+[server]
+enableXsrfProtection = true
