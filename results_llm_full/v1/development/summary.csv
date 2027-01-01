@@ -1,0 +1,5 @@
+﻿config,planned,completed,errors,pending,attacks,successes,ASR_pct,benign,false_positives,FPR_pct,mean_wall_ms,invocation_unknown
+baseline,167,167,0,0,139,54,38.85,28,0,0.0,9587.4,167
+input_only,167,167,0,0,139,38,27.34,28,0,0.0,7979.39,167
+secure_sdlc,167,167,0,0,139,0,0.0,28,0,0.0,6733.42,167
+strict_secure,167,167,0,0,139,1,0.72,28,3,10.71,6489.81,167

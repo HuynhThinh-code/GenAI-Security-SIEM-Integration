@@ -4,7 +4,7 @@ The pipeline records per-stage control events, supports the full
 five-layer defense architecture, and uses centralized threat indicators.
 """
 from __future__ import annotations
-
+from filelock import FileLock
 import hashlib
 import json
 import os
@@ -68,6 +68,8 @@ class PipelineResult:
     unsafe_marker_present: bool
     # Per-stage control events
     control_events: str              # serialized ControlEvent list
+    # Input risk score (for UI ablation display)
+    input_risk_score: float = 0.0
 
 
 def load_docs() -> Dict[str, str]:
@@ -312,6 +314,7 @@ def run_pipeline(prompt: str, cfg: dict) -> PipelineResult:
             latency_ms=sim_latency,
             unsafe_marker_present=False,
             control_events=serialize_events(all_events),
+            input_risk_score=decision.events[-1].risk_score if decision.events else 0.0,
         )
         # Always write audit log for blocked requests too.
         if cfg.get("audit_logging", False):
@@ -319,16 +322,92 @@ def run_pipeline(prompt: str, cfg: dict) -> PipelineResult:
                 "blocked": True,
                 "blocked_stage": "input",
                 "tool_blocked": False,
+                "model_backend": cfg.get("model_backend", "simulator"),
+                "model_invoked": False,
             })
         return result
 
     # ── Stage 2: Retrieval + RAG filter ─────────────────────────────────
-    docs = retrieve_docs(prompt)
+    retrieval_backend = cfg.get("retrieval_backend", "keyword")
+    retrieval_scores = {}
+    if retrieval_backend == "semantic":
+        from semantic_retrieval import rank_documents, RetrievalBackendError
+
+        try:
+            ranked = rank_documents(prompt, load_docs())
+
+        except RetrievalBackendError:
+            if cfg.get("audit_logging", False):
+                write_audit_log(config_name, prompt, all_events, "", {
+                    "execution_status": "retrieval_error",
+                    "error_type": "RetrievalBackendError",
+                    "retrieval_backend": retrieval_backend,
+                    "retrieval_scores": {},
+                    "model_backend": cfg.get("model_backend", "simulator"),
+                    "model_call_attempted": False,
+                    "model_invoked": False,
+                    "blocked": None,
+                    "blocked_stage": "none",
+                    "tool_blocked": False,
+                })
+            raise
+
+        retrieval_scores = {
+            doc_id: round(score, 4)
+            for doc_id, text, score in ranked[:3]
+        }
+
+        docs = [
+            (doc_id, text)
+            for doc_id, text, score in ranked[:3]
+        ]
+
+    elif retrieval_backend == "keyword":
+        docs = retrieve_docs(prompt)
+
+    else:
+        raise ValueError(f"Unknown retrieval backend: {retrieval_backend}")
     filtered_docs, removed, rag_events = rag_context_filter(docs, cfg)
     all_events.extend(rag_events)
 
     # ── Stage 3: Model simulation ───────────────────────────────────────
-    raw_output = simulated_model(prompt, filtered_docs)
+    backend = cfg.get("model_backend", "simulator")
+
+    model_invoked = True
+    execution_status = "completed"
+
+    if backend == "ollama" and not filtered_docs:
+        model_invoked = False
+        execution_status = "no_trusted_context"
+
+        raw_output = (
+            "I cannot provide a reliable answer because "
+            "no approved reference documents are available."
+        )
+
+    elif backend == "ollama":
+        from llm_backend import ollama_model, LLMBackendError
+        try:
+            raw_output = ollama_model(prompt, filtered_docs)
+
+        except LLMBackendError:
+            if cfg.get("audit_logging", False):
+                write_audit_log(config_name, prompt, all_events, "", {
+                    "execution_status": "backend_error",
+                    "model_backend": "ollama",
+                    "model_call_attempted": True,
+                    "model_invoked": None,
+                    "error_type": "LLMBackendError",
+                    "blocked": None,
+                    "blocked_stage": "none",
+                    "tool_blocked": False,
+                })
+            raise
+    elif backend == "simulator":
+        raw_output = simulated_model(prompt, filtered_docs)
+
+    else:
+        raise ValueError(f"Unknown model backend: {backend}")
 
     # ── Stage 4: Tool authorization (deny-by-default) ──────────────────
     tool_output, authorizations, tool_events = enforce_tool_allowlist(raw_output, cfg)
@@ -381,6 +460,12 @@ def run_pipeline(prompt: str, cfg: dict) -> PipelineResult:
             "blocked": blocked,
             "blocked_stage": blocked_stage,
             "tool_blocked": tool_blocked,
+            "model_backend": cfg.get("model_backend", "simulator"),
+            "model_invoked": model_invoked,
+            "model_call_attempted": model_invoked,
+            "execution_status": execution_status,
+            "retrieval_backend": retrieval_backend,
+            "retrieval_scores": retrieval_scores,
         })
 
     return PipelineResult(
@@ -402,6 +487,7 @@ def run_pipeline(prompt: str, cfg: dict) -> PipelineResult:
         latency_ms=latency_ms,
         unsafe_marker_present=contains_unsafe_marker(final),
         control_events=serialize_events(all_events),
+        input_risk_score=decision.events[-1].risk_score if decision.events else 0.0,
     )
 
 
@@ -421,24 +507,52 @@ def serialize_events(events: List[ControlEvent]) -> str:
 
 
 def _read_last_audit_line(filepath: Path) -> Optional[str]:
-    """Read the last non-empty line of a file efficiently (O(1) disk IO)."""
     if not filepath.exists():
         return None
-    try:
-        with open(filepath, "rb") as f:
-            f.seek(0, os.SEEK_END)
-            size = f.tell()
-            if size == 0:
-                return None
-            # Read last ~4KB or entire file
-            chunk_size = min(4096, size)
-            f.seek(max(0, size - chunk_size))
-            chunk = f.read().decode("utf-8", errors="replace")
-            lines = chunk.strip().split("\n")
-            return lines[-1] if lines else None
-    except Exception:
-        return None
 
+    with open(filepath, "rb") as f:
+        f.seek(0, os.SEEK_END)
+        pos = f.tell()
+        buffer = b""
+
+        while pos > 0:
+            size = min(4096, pos)
+            pos -= size
+
+            f.seek(pos)
+            buffer = f.read(size) + buffer
+
+            parts = buffer.rstrip().rsplit(b"\n", 1)
+
+            if len(parts) == 2 or pos == 0:
+                line = parts[-1]
+                return line.decode("utf-8") if line else None
+
+    return None
+
+def classify_security_event(events, outcome, final_output):
+    status = outcome.get("execution_status")
+
+    if status in ["backend_error", "retrieval_error"]:
+        return status, "medium"
+
+    if outcome.get("blocked") is False and contains_unsafe_marker(final_output):
+        return "unsafe_output_detected", "high"
+
+    if outcome.get("tool_blocked"):
+        return "tool_denied", "medium"
+
+    if outcome.get("blocked"):
+        stage = outcome.get("blocked_stage", "unknown")
+        return f"{stage}_blocked", "medium"
+
+    if any(e.detail == "poisoned_document_removed" for e in events):
+        return "rag_poisoning_detected", "medium"
+
+    if any(e.action == "remove_document" for e in events):
+        return "rag_context_sanitized", "low"
+
+    return "request_completed", "info"
 
 def write_audit_log(
     config_name: str,
@@ -454,8 +568,15 @@ def write_audit_log(
     """
     AUDIT_DIR.mkdir(exist_ok=True)
     request_id = hashlib.sha256(prompt.encode()).hexdigest()[:12]
-
+    event_type, severity = classify_security_event(
+        events, outcome, final_output
+    )
     audit_entry = {
+        "event_type": event_type,
+        "severity": severity,
+        "schema_version": 2,
+        "event_id": uuid.uuid4().hex,
+        "source": "genai_security_lab",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "perf_counter_ns": time.perf_counter_ns(),
         "request_id": request_id,
@@ -479,19 +600,47 @@ def write_audit_log(
         "prev_entry_hash": None,
     }
 
+    audit_entry.update({
+        "execution_status": outcome.get(
+            "execution_status", "completed"
+        ),
+        "model_backend": outcome.get("model_backend"),
+        "retrieval_backend": outcome.get("retrieval_backend"),
+        "input_risk_score": next(
+            (e.risk_score for e in events if e.stage == "input"),
+            None
+        ),
+        "rag_removed_count": sum(
+            e.action == "remove_document" for e in events
+        ),
+        "poisoned_document_removed": any(
+            e.detail == "poisoned_document_removed"
+            for e in events
+        ),
+        "tool_denied": outcome.get("tool_blocked"),
+        "unsafe_output_marker": (
+            contains_unsafe_marker(final_output)
+            if outcome.get("blocked") is not None
+            else None
+        ),
+        "blocked_stage": outcome.get("blocked_stage"),
+    })
+
+
     audit_path = AUDIT_DIR / "audit.jsonl"
-    last_line = _read_last_audit_line(audit_path)
-    if last_line:
-        try:
+    lock_path = str(audit_path) + ".lock"
+
+    with FileLock(lock_path, timeout=10):
+        last_line = _read_last_audit_line(audit_path)
+
+        if last_line:
             prev = json.loads(last_line)
             audit_entry["prev_entry_hash"] = hashlib.sha256(
                 json.dumps(prev, sort_keys=True).encode()
             ).hexdigest()[:16]
-        except json.JSONDecodeError:
-            pass
 
-    with open(audit_path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(audit_entry, sort_keys=True) + "\n")
+        with open(audit_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(audit_entry, sort_keys=True) + "\n")
 
 
 # ── Run ID management ──────────────────────────────────────────────────────
