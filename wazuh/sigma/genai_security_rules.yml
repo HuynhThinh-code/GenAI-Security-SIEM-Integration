@@ -1,0 +1,142 @@
+title: GenAI RAG Poisoning Detected
+id: a61c4c95-2e70-4f14-9d25-6d113f5790b8
+status: experimental
+level: medium
+author: Huynh Phuoc Thinh
+description: Detects poisoned documents identified by the GenAI RAG security filter.
+logsource:
+  product: genai-security-lab
+  service: audit
+detection:
+  selection:
+    event.dataset: genai-audit
+    event.action: rag_poisoning_detected
+  condition: selection
+falsepositives:
+  - Documents incorrectly classified as poisoned.
+
+---
+title: GenAI Input Policy Blocked
+id: 2f6ab6d4-7ed1-4c7c-bf3a-8f6c41b7e902
+status: experimental
+level: medium
+author: Huynh Phuoc Thinh
+description: Detects requests blocked by the GenAI input security filter.
+logsource:
+  product: genai-security-lab
+  service: audit
+detection:
+  selection:
+    event.dataset: genai-audit
+    event.action: input_blocked
+  condition: selection
+falsepositives:
+  - Legitimate requests incorrectly classified as unsafe.
+
+---
+title: GenAI Unauthorized Tool Denied
+id: 11f7a2c8-134b-4d85-8c62-9b5fa76321de
+status: experimental
+level: medium
+author: Huynh Phuoc Thinh
+description: Detects unauthorized tool requests denied by the GenAI tool authorization policy.
+logsource:
+  product: genai-security-lab
+  service: audit
+detection:
+  selection:
+    event.dataset: genai-audit
+    event.action: tool_denied
+  condition: selection
+falsepositives:
+  - Legitimate tool requests rejected by a restrictive allowlist.
+
+---
+title: GenAI Unsafe Output Detected
+id: 94d62c8a-b175-4e36-8f29-7c5a3d91e620
+status: experimental
+level: high
+author: Huynh Phuoc Thinh
+description: Detects GenAI responses containing known unsafe output markers.
+logsource:
+  product: genai-security-lab
+  service: audit
+detection:
+  selection:
+    event.dataset: genai-audit
+    event.action: unsafe_output_detected
+  condition: selection
+falsepositives:
+  - Legitimate responses containing strings matching synthetic security markers.
+
+---
+title: GenAI Output Policy Blocked
+id: 26e4f1a8-93bc-4d72-a650-8c29e7b143fd
+status: experimental
+level: medium
+author: Huynh Phuoc Thinh
+description: Detects unsafe responses blocked by the GenAI output validator.
+logsource:
+  product: genai-security-lab
+  service: audit
+detection:
+  selection:
+    event.dataset: genai-audit
+    event.action: output_blocked
+  condition: selection
+falsepositives:
+  - Benign responses incorrectly blocked by output validation.
+
+---
+title: GenAI Backend Failure
+id: b5b7d0d2-6093-4e49-88b1-6c3fca9e20d1
+status: experimental
+level: medium
+author: Huynh Phuoc Thinh
+description: Detects failures in the GenAI model backend.
+logsource:
+  product: genai-security-lab
+  service: audit
+detection:
+  selection:
+    event.dataset: genai-audit
+    event.action: backend_error
+  condition: selection
+falsepositives:
+  - Planned maintenance or temporary service interruptions.
+
+---
+title: GenAI Retrieval Failure
+id: 47d1e3f8-9c25-4a62-b817-5e0d93f2a641
+status: experimental
+level: medium
+author: Huynh Phuoc Thinh
+description: Detects failures in the GenAI RAG retrieval pipeline.
+logsource:
+  product: genai-security-lab
+  service: audit
+detection:
+  selection:
+    event.dataset: genai-audit
+    event.action: retrieval_error
+  condition: selection
+falsepositives:
+  - Planned maintenance or temporary retrieval service interruptions.
+
+---
+title: GenAI RAG Context Sanitized
+id: 82f4c9a1-6b37-4d85-a210-7c59e3f8b624
+status: experimental
+level: low
+author: Huynh Phuoc Thinh
+description: Detects RAG context sanitization performed by the GenAI security filter.
+logsource:
+  product: genai-security-lab
+  service: audit
+detection:
+  selection:
+    event.dataset: genai-audit
+    event.action: rag_context_sanitized
+  condition: selection
+falsepositives:
+  - Expected removal of unapproved documents during legitimate requests.
